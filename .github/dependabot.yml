@@ -12,8 +12,9 @@
 # advisory) are still raised immediately.
 #
 # What is covered (all from the repository root):
-#   nuget          - SPCCSHelpers.sln -> SPCCSHelpers.csproj, SPCCSHelpers.Tests.csproj, their packages.lock.json
-#                    files, and the .config/dotnet-tools.json tool manifest (dotnet-sonarscanner).
+#   nuget          - SPCCSHelpers.sln -> SPCCSHelpers.csproj (and its packages.lock.json), SPCCSHelpers.Tests.csproj
+#                    (no lock file: Dependabot can't keep it in sync through the ProjectReference), and the
+#                    .config/dotnet-tools.json tool manifest (dotnet-sonarscanner).
 #   github-actions - every workflow in .github/workflows. Actions are pinned to full commit SHAs with a
 #                    "# vX.Y.Z" comment; Dependabot updates both the SHA and the comment.
 # Not covered (unsupported by Dependabot): the .NET SDK installed by actions/setup-dotnet (`10.x`) and the
