@@ -35,6 +35,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Shared framework (ships with the .NET SDK, no extra NuGet package). Used to host an in-process
+         Kestrel echo server so NdiHelper can be tested without reaching the public internet. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="test.pfx">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>

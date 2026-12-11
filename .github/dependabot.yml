@@ -1,7 +1,23 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
+# Dependabot configuration
+# Docs: https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+#
+# Supply-chain hardening
+# ----------------------
+# `cooldown` makes Dependabot wait before proposing a newly published version. Most malicious releases
+# (compromised maintainer accounts, typosquats, hijacked tags) are detected and pulled within hours to a few
+# days, so a 7-day delay avoids being an early adopter of a poisoned release while keeping dependencies fresh.
+# Major versions wait 14 days because they also tend to ship follow-up fixes shortly after release.
+#
+# Cooldown applies ONLY to version updates. Dependabot *security* updates (for packages with a published
+# advisory) are still raised immediately.
+#
+# What is covered (all from the repository root):
+#   nuget          - SPCCSHelpers.sln -> SPCCSHelpers.csproj, SPCCSHelpers.Tests.csproj, their packages.lock.json
+#                    files, and the .config/dotnet-tools.json tool manifest (dotnet-sonarscanner).
+#   github-actions - every workflow in .github/workflows. Actions are pinned to full commit SHAs with a
+#                    "# vX.Y.Z" comment; Dependabot updates both the SHA and the comment.
+# Not covered (unsupported by Dependabot): the .NET SDK installed by actions/setup-dotnet (`10.x`) and the
+# `mono-devel` apt package in main.yml.
 
 version: 2
 updates:
@@ -15,6 +31,11 @@ updates:
       include: "scope"
     schedule:
       interval: "daily"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+      semver-minor-days: 7
+      semver-patch-days: 7
     groups:
       aws-sdk-dependencies:
         patterns:
@@ -30,3 +51,6 @@ updates:
       include: "scope"
     schedule:
       interval: "daily"
+    cooldown:
+      # github-actions supports default-days only (no per-semver cooldown).
+      default-days: 7
