@@ -59,6 +59,24 @@ public sealed class CloudwatchMetricsPublisherBehaviourTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Starts the publisher, runs <paramref name="whileRunning"/>, and always stops and disposes it — even when an
+    /// assertion inside fails — so no 5-second loop outlives the test (and the environment restored in Dispose).
+    /// </summary>
+    private static async Task RunPublisherAsync(CloudwatchMetricsPublisher publisher, Func<Task> whileRunning)
+    {
+        await publisher.StartAsync(CancellationToken.None);
+        try
+        {
+            await whileRunning();
+        }
+        finally
+        {
+            await publisher.StopAsync(CancellationToken.None);
+            publisher.Dispose();
+        }
+    }
+
     private void CaptureRequests() =>
         _cw.Setup(x => x.PutMetricDataAsync(It.IsAny<PutMetricDataRequest>(), It.IsAny<CancellationToken>()))
             .Callback<PutMetricDataRequest, CancellationToken>((r, _) => _requests.Enqueue(r))
@@ -90,9 +108,7 @@ public sealed class CloudwatchMetricsPublisherBehaviourTests : IDisposable
         }
 
         var publisher = new CloudwatchMetricsPublisher(queue, CreateHelper());
-        await publisher.StartAsync(CancellationToken.None);
-        await WaitForRequestsAsync(2);
-        await publisher.StopAsync(CancellationToken.None);
+        await RunPublisherAsync(publisher, () => WaitForRequestsAsync(2));
 
         var requests = _requests.ToArray();
         Assert.Equal([1000, 1], requests.Select(r => r.MetricData.Count));
@@ -124,9 +140,7 @@ public sealed class CloudwatchMetricsPublisherBehaviourTests : IDisposable
         queue.Enqueue(new CustomMetric { Name = "NoDims", Value = 1 });
 
         var publisher = new CloudwatchMetricsPublisher(queue, CreateHelper());
-        await publisher.StartAsync(CancellationToken.None);
-        await WaitForRequestsAsync(1);
-        await publisher.StopAsync(CancellationToken.None);
+        await RunPublisherAsync(publisher, () => WaitForRequestsAsync(1));
 
         var dimension = Assert.Single(_requests.Single().MetricData.Single().Dimensions);
         Assert.Equal(("UniqueIdentifier", "publisher-test-instance"), (dimension.Name, dimension.Value));
@@ -149,11 +163,12 @@ public sealed class CloudwatchMetricsPublisherBehaviourTests : IDisposable
         queue.Enqueue(new CustomMetric { Name = "Lost", Value = 1 });
 
         var publisher = new CloudwatchMetricsPublisher(queue, CreateHelper());
-        await publisher.StartAsync(CancellationToken.None);
-        await WaitForRequestsAsync(1);
-        queue.Enqueue(new CustomMetric { Name = "Delivered", Value = 2 });
-        await WaitForRequestsAsync(2);
-        await publisher.StopAsync(CancellationToken.None);
+        await RunPublisherAsync(publisher, async () =>
+        {
+            await WaitForRequestsAsync(1);
+            queue.Enqueue(new CustomMetric { Name = "Delivered", Value = 2 });
+            await WaitForRequestsAsync(2);
+        });
 
         var requests = _requests.ToArray();
         Assert.Equal("Lost", requests[0].MetricData.Single().MetricName);
@@ -172,16 +187,16 @@ public sealed class CloudwatchMetricsPublisherBehaviourTests : IDisposable
 
         _env.Set("AWS_CUSTOM_METRICS", "false");
         var publisher = new CloudwatchMetricsPublisher(queue, CreateHelper());
-        await publisher.StartAsync(CancellationToken.None);
-        // Since .NET 10, BackgroundService runs ExecuteAsync on a background thread, so wait for the drain
-        // instead of stopping immediately (an immediate stop can cancel ExecuteAsync before it runs).
-        var sw = Stopwatch.StartNew();
-        while (queue.Reader.Count > 0 && sw.Elapsed < TimeSpan.FromSeconds(5))
+        await RunPublisherAsync(publisher, async () =>
         {
-            await Task.Delay(20);
-        }
-
-        await publisher.StopAsync(CancellationToken.None);
+            // Since .NET 10, BackgroundService runs ExecuteAsync on a background thread, so wait for the drain
+            // instead of stopping immediately (an immediate stop can cancel ExecuteAsync before it runs).
+            var sw = Stopwatch.StartNew();
+            while (queue.Reader.Count > 0 && sw.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                await Task.Delay(20);
+            }
+        });
 
         Assert.Equal(0, queue.Reader.Count);
         _cw.Verify(x => x.PutMetricDataAsync(It.IsAny<PutMetricDataRequest>(), It.IsAny<CancellationToken>()),
@@ -193,10 +208,11 @@ public sealed class CloudwatchMetricsPublisherBehaviourTests : IDisposable
     {
         CaptureRequests();
         var queue = new MetricQueue();
-        var publisher = new CloudwatchMetricsPublisher(queue, CreateHelper());
+        using var publisher = new CloudwatchMetricsPublisher(queue, CreateHelper()); // Dispose cancels the loop
         await publisher.StartAsync(CancellationToken.None);
         queue.Enqueue(new CustomMetric { Name = "EnqueuedJustBeforeShutdown", Value = 1 });
 
+        // StopAsync is the behaviour under test here, so it is timed directly rather than via RunPublisherAsync.
         var sw = Stopwatch.StartNew();
         await publisher.StopAsync(CancellationToken.None);
         sw.Stop();

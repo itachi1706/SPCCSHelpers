@@ -99,10 +99,13 @@ Tests rely on this — always set env (via `EnvironmentVariableScope`) **before*
   - `GetFileFromS3(key[, bucket])` → bytes; default bucket `S3_BUCKET_NAME`; S3 errors propagate.
   - `PutFileToS3(bytes, key[, contentType = "text/plain"[, bucket]])` → `true` only on HTTP 200; `false` on other
     status or `AmazonS3Exception`. **Other exceptions (e.g. network) propagate.**
-  - `GeneratePreSignedS3UrlDownload(key, expiryMin[, bucket])` signs locally (no network). Throws
-    `AmazonS3Exception` if `expiryMin > 10080` (7 days). **No lower bound**: negative expiry yields an
+  - `GeneratePreSignedS3UrlDownload(key, expiryMin[, bucket])`: the signing call itself is local (no network).
+    Throws `AmazonS3Exception` if `expiryMin > 10080` (7 days). **No lower bound**: negative expiry yields an
     already-expired URL. **A null bucket (e.g. `S3_BUCKET_NAME` unset) silently produces a URL with no bucket.**
-    Exceptions from the SDK are swallowed and `null` returned (that path is untested: `GetPreSignedURL` is sealed).
+    Only exceptions from the SDK signing call are swallowed (returns `null`; untested because `GetPreSignedURL` is
+    sealed). The S3 client is created **before** that `try`, so credential failures propagate instead: unknown
+    profile, missing basic-auth keys, and with `AWS_EKS_SA=true` (no profile) the STS calls made during client
+    creation — which are network calls — surface as `AggregateException`.
 - **Secrets Manager** `GetSecretFromSecretsManager([name])` deserialises `SecretString` as
   `Dictionary<string,string>` (Newtonsoft). Default name `AWS_SECRET_NAME`. Returns `null` on `IOException` and on
   `ResourceNotFoundException` — **but the catch is bound (via a `using` alias at the top of the file) to
@@ -142,7 +145,11 @@ DI registration order matters (README): `AddSingleton<AwsHelperV3>()`, `AddSingl
 - `CustomMetric`: `required Name`, `required Value`, `Dimensions` (default empty), `Unit` (default `Count`),
   `Timestamp` (default `DateTime.UtcNow` at construction).
 - `MetricQueue`: unbounded `Channel<CustomMetric>`. `Enqueue` uses `TryWrite` (never blocks) and **silently drops**
-  metrics if `AWS_CUSTOM_METRICS` was not `true` when the queue was constructed. Accepts `null`. Exposes `Reader`.
+  metrics if `AWS_CUSTOM_METRICS` was not `true` when the queue was constructed. Exposes `Reader`.
+  It accepts `null`, but **callers must never enqueue `null` when the publisher is running**: the publisher
+  dereferences each metric without a null check, so the next tick throws `NullReferenceException`, `ExecuteAsync`
+  exits without flushing its current batch, and with the default `HostOptions.BackgroundServiceExceptionBehavior`
+  (`StopHost`) the whole application host stops.
   The README's `EnqueueMetric(name, value, dims)` example does not exist — the API is `Enqueue(CustomMetric)`.
 - `CloudwatchMetricsPublisher` (`BackgroundService`, primary ctor `(MetricQueue, AwsHelperV3)`):
   - If `AWS_CUSTOM_METRICS` is not `true`: drains/discards the queue once and exits.

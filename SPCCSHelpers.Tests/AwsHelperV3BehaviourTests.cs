@@ -2,6 +2,7 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Security;
 using System.Text;
+using System.Text.RegularExpressions;
 using Amazon;
 using Amazon.CloudWatch;
 using Amazon.CloudWatch.Model;
@@ -282,7 +283,7 @@ public sealed class AwsHelperV3BehaviourTests : IDisposable
         Assert.NotNull(url);
         Assert.Contains("bucket-a", url);
         Assert.Contains("k.txt", url);
-        Assert.Contains($"X-Amz-Expires={expiryMinutes * 60}", url);
+        AssertExpiresSeconds(url, expiryMinutes * 60);
     }
 
     [Fact]
@@ -302,7 +303,7 @@ public sealed class AwsHelperV3BehaviourTests : IDisposable
         // Characterisation: only the 7-day upper bound is validated. A negative expiry yields an already-expired URL.
         var url = CreateHelper().GeneratePreSignedS3UrlDownload("k.txt", -5, "bucket-a");
 
-        Assert.Contains("X-Amz-Expires=-300", url);
+        Assert.True(AssertExpiresSeconds(url, -300) < 0);
     }
 
     #endregion
@@ -438,6 +439,21 @@ public sealed class AwsHelperV3BehaviourTests : IDisposable
     }
 
     #endregion
+
+    /// <summary>
+    /// The helper computes an absolute expiry before signing, and the SDK converts it to seconds at signing time, so
+    /// the signed X-Amz-Expires can be slightly below the requested value if signing is slow (e.g. cold CI runner).
+    /// Accept up to 30 seconds of drift below the requested value, never above it.
+    /// </summary>
+    private static long AssertExpiresSeconds(string? url, long requestedSeconds)
+    {
+        Assert.NotNull(url);
+        var match = Regex.Match(url!, @"[?&]X-Amz-Expires=(-?\d+)");
+        Assert.True(match.Success, $"X-Amz-Expires not found in {url}");
+        var actual = long.Parse(match.Groups[1].Value);
+        Assert.InRange(actual, requestedSeconds - 30, requestedSeconds);
+        return actual;
+    }
 
     private static string ToPlainString(SecureString secure)
     {
