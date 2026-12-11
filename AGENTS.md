@@ -253,6 +253,7 @@ has defaults and purposes; keep it in sync when adding one.
 | `codeql-analysis.yml` | push/PR to `master`, weekly | CodeQL C# autobuild |
 | `main.yml` | push to `release`, manual | locked restore → `dotnet pack -c Release` → push to nuget.org (Trusted Publisher OIDC via `NuGet/login`) and GitHub Packages |
 | `release.yml` | tag `vX.Y.Z` | generates changelog, creates GitHub Release, commits `CHANGELOG.md` to `master` |
+| `dependabot-lockfiles.yml` | Dependabot PRs touching `*.csproj`/lock files | `dotnet restore --force-evaluate`, commits and pushes changed lock files with `secrets.GH_PAT` (so CI reruns) |
 | `dependabot-automerge.yml` | every PR | `ahmadnassri/action-dependabot-auto-merge` with `secrets.GH_PAT` (expects `.github/auto-merge.yml`, which does not exist, so the action's defaults apply) |
 
 Release flow: work lands on `master` → bump `<PackageVersion>`/`<PackageReleaseNotes>` → merge `master` into
@@ -276,6 +277,10 @@ Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `ci:`, `
 - **Dependabot** (`.github/dependabot.yml`): daily `nuget` (root → solution, lock files, tool manifest) and
   `github-actions`, with a **cooldown** of 7 days (14 for NuGet majors) before proposing new versions. Security
   updates are not delayed by cooldown. AWS SDK packages are grouped (`aws-sdk-dependencies`).
+- Dependabot rewrites only the lock file of the project whose `PackageReference` it bumps. `SPCCSHelpers.Tests`
+  gets the library's packages through its `ProjectReference`, so its lock file goes stale and locked restore fails
+  with `NU1004`. `dependabot-lockfiles.yml` fixes this by pushing a regenerated lock file onto the PR branch; after
+  that commit Dependabot stops auto-rebasing the PR (use `@dependabot recreate` if needed).
 - Not covered by Dependabot: the SDK channel `10.x` in `setup-dotnet`, and `apt install mono-devel` in `main.yml`.
 
 ## 7. Known gaps / follow-up candidates
