@@ -24,7 +24,7 @@ SPCCSHelpers.sln
 ├── SPCCSHelpers.Tests/            # xUnit + Moq + coverlet, targets net10.0 only
 │   ├── TestUtilities/             # LocalEchoServer, EnvironmentVariableScope, CollectingSink
 │   └── test.pfx                   # RSA test cert (password "chef$123", expired 2019 – fine for JWS signing)
-├── Directory.Build.props          # enables NuGet lock files for every project
+├── Directory.Build.props          # enables NuGet lock files (the test project opts out, see §6)
 ├── .config/dotnet-tools.json      # pinned dotnet-sonarscanner (used by sonarcloud.yml)
 └── .github/                       # dependabot.yml + workflows (§5)
 ```
@@ -253,7 +253,6 @@ has defaults and purposes; keep it in sync when adding one.
 | `codeql-analysis.yml` | push/PR to `master`, weekly | CodeQL C# autobuild |
 | `main.yml` | push to `release`, manual | locked restore → `dotnet pack -c Release` → push to nuget.org (Trusted Publisher OIDC via `NuGet/login`) and GitHub Packages |
 | `release.yml` | tag `vX.Y.Z` | generates changelog, creates GitHub Release, commits `CHANGELOG.md` to `master` |
-| `dependabot-lockfiles.yml` | Dependabot PRs touching `*.csproj`/lock files | `dotnet restore --force-evaluate`, commits and pushes changed lock files with `secrets.GH_PAT` (so CI reruns) |
 | `dependabot-automerge.yml` | every PR | `ahmadnassri/action-dependabot-auto-merge` with `secrets.GH_PAT` (expects `.github/auto-merge.yml`, which does not exist, so the action's defaults apply) |
 
 Release flow: work lands on `master` → bump `<PackageVersion>`/`<PackageReleaseNotes>` → merge `master` into
@@ -268,19 +267,21 @@ Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `ci:`, `
   `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`. Never introduce a tag/branch reference.
   To add an action: `gh api repos/OWNER/REPO/commits/vX.Y.Z --jq .sha` and use the exact release tag in the comment
   (Dependabot keeps both in sync).
-- **NuGet uses lock files** (`RestorePackagesWithLockFile` in `Directory.Build.props`). `packages.lock.json` records
-  the resolved version and content hash of every direct and transitive package. CI restores with `--locked-mode`, so
-  after editing a `PackageReference` run a normal `dotnet restore` and commit both lock files.
+- **NuGet uses a lock file for the library** (`RestorePackagesWithLockFile` in `Directory.Build.props`).
+  `SPCCSHelpers/packages.lock.json` records the resolved version and content hash of every direct and transitive
+  package. CI restores with `--locked-mode`, so after editing a library `PackageReference` run a normal
+  `dotnet restore` and commit the lock file.
+- **`SPCCSHelpers.Tests` deliberately has no lock file** (`RestorePackagesWithLockFile=false` in its csproj). It gets
+  the library's packages through its `ProjectReference`, and Dependabot only rewrites the lock file of the project it
+  bumps, so a test lock file went stale on every library bump (`NU1004` in locked restore). Fixing that needs a commit
+  on the Dependabot branch, which stops Dependabot rebasing the PR. Trade-off: test-only packages (xunit, Moq,
+  coverlet, ...) are pinned to exact versions but not hash-checked. Don't re-add the lock file.
 - Package versions in `.csproj` files are exact (no floating ranges). Keep them that way.
 - Tools go in `.config/dotnet-tools.json` (pinned, `rollForward: false`), never `dotnet tool install` without a
   version in a workflow.
 - **Dependabot** (`.github/dependabot.yml`): daily `nuget` (root → solution, lock files, tool manifest) and
   `github-actions`, with a **cooldown** of 7 days (14 for NuGet majors) before proposing new versions. Security
   updates are not delayed by cooldown. AWS SDK packages are grouped (`aws-sdk-dependencies`).
-- Dependabot rewrites only the lock file of the project whose `PackageReference` it bumps. `SPCCSHelpers.Tests`
-  gets the library's packages through its `ProjectReference`, so its lock file goes stale and locked restore fails
-  with `NU1004`. `dependabot-lockfiles.yml` fixes this by pushing a regenerated lock file onto the PR branch; after
-  that commit Dependabot stops auto-rebasing the PR (use `@dependabot recreate` if needed).
 - Not covered by Dependabot: the SDK channel `10.x` in `setup-dotnet`, and `apt install mono-devel` in `main.yml`.
 
 ## 7. Known gaps / follow-up candidates

@@ -7,6 +7,13 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <TargetFramework>net10.0</TargetFramework>
+    <!--
+      No lock file for the test project. It inherits the library's packages through its ProjectReference, and
+      Dependabot only updates the lock file of the project it bumps, so a test lock file would go stale on every
+      library bump (NU1004 in locked restore) and need a commit on the Dependabot branch, which stops it rebasing.
+      The shipped library keeps its lock file; test-only packages stay pinned to exact versions below.
+    -->
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <ItemGroup>
