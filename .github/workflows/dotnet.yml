@@ -2,19 +2,33 @@ name: Build Project
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     name: Build and Test Project
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Setup .NET
-      uses: actions/setup-dotnet@v6
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         dotnet-version: 10.x
-    - name: Restore dependencies
-      run: dotnet restore
+    - name: Restore dependencies (locked)
+      # Fails if packages.lock.json is out of date or a package's content hash does not match.
+      run: dotnet restore --locked-mode
     - name: Build
       run: dotnet build --no-restore
-    - name: Test
-      run: dotnet test --no-build --collect:"XPlat Code Coverage" --verbosity normal
+    - name: Test with coverage gate
+      # Tests tagged Category=ExternalNetwork call httpbin.org; NdiHelperLocalServerTests covers the same behaviour
+      # in-process, so they are excluded here to keep CI deterministic. Fails if line or branch coverage < 80%.
+      run: >-
+        dotnet test --no-build --verbosity normal
+        --filter "Category!=ExternalNetwork"
+        /p:CollectCoverage=true
+        /p:CoverletOutputFormat=cobertura
+        /p:CoverletOutput=${{ github.workspace }}/coverage/
+        /p:Threshold=80
+        "/p:ThresholdType=\"line,branch\""
+        /p:ThresholdStat=total

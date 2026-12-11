@@ -2,6 +2,9 @@ using Serilog;
 
 namespace SPCCSHelpers.Tests;
 
+// These tests call https://httpbin.org and therefore need internet access and a healthy third-party service.
+// NdiHelperLocalServerTests covers the same behaviour against an in-process server; CI excludes this category.
+[Trait("Category", "ExternalNetwork")]
 [Collection("EnvironmentVariableDependent")]
 public class NdiHelperTests
 {

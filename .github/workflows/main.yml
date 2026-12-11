@@ -15,27 +15,30 @@ jobs:
 
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.x'
       - name: Setup Mono 
         run: sudo apt install mono-devel
       - name: NuGet login (Trusted Publisher)
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         id: login
         with:
           user: ${{ secrets.NUGET_USER }}
 
       - name: Setup NuGet.exe for use with actions
-        uses: NuGet/setup-nuget@v2.0.1
+        uses: NuGet/setup-nuget@323ab0502cd38fdc493335025a96c8fdb0edc71f # v2.0.1
         with:
          nuget-api-key: ${{steps.login.outputs.NUGET_API_KEY}}
           
       # TEMP: nuget push SPCCSHelpers.*.nupkg -Source https://api.nuget.org/v3/index.json
+      - name: Restore dependencies (locked)
+        run: dotnet restore --locked-mode
+
       - name: Publish to Nuget API and GitHub Packages
         run: |
-          dotnet pack -c Release -o out
+          dotnet pack --no-restore -c Release -o out
           cd out
           dotnet nuget push SPCCSHelpers.*.nupkg --source https://api.nuget.org/v3/index.json --api-key ${{steps.login.outputs.NUGET_API_KEY}}
           dotnet nuget add source --username itachi1706 --password $GITHUB_TOKEN --store-password-in-clear-text --name github "https://nuget.pkg.github.com/itachi1706/index.json"
