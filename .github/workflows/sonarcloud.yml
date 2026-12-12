@@ -39,10 +39,19 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Needed to get PR information, if any
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         shell: powershell
+        # Windows PowerShell does not stop when a native command fails, so check every exit code. Otherwise a failed
+        # `begin` (e.g. an invalid SONAR_TOKEN) only surfaces at `end` as "could not find the analysis config file".
+        # Note: Dependabot PRs use the Dependabot copy of SONAR_TOKEN (Settings > Secrets > Dependabot).
         run: |
+          $ErrorActionPreference = 'Stop'
           dotnet tool run dotnet-sonarscanner begin /k:"itachi1706_SPCCSHelpers" /v:"${{ env.PKG_VERSION }}" /o:"itachi1706" /d:sonar.token="$env:SONAR_TOKEN" /d:sonar.cs.opencover.reportsPaths=coverage.xml
+          if ($LASTEXITCODE -ne 0) { Write-Error "SonarScanner begin failed (exit $LASTEXITCODE). Check SONAR_TOKEN."; exit $LASTEXITCODE }
           dotnet restore --locked-mode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet build --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet test --no-build --filter "Category!=ExternalNetwork" --collect:"XPlat Code Coverage;Format=cobertura,opencover" --verbosity normal
-           mv SPCCSHelpers.Tests/TestResults/*/coverage.opencover.xml coverage.xml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          mv SPCCSHelpers.Tests/TestResults/*/coverage.opencover.xml coverage.xml
           dotnet tool run dotnet-sonarscanner end /d:sonar.token="$env:SONAR_TOKEN"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
