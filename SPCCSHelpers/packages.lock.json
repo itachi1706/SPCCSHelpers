@@ -51,9 +51,9 @@
       },
       "AWSSDK.SecurityToken": {
         "type": "Direct",
-        "requested": "[4.1.2, )",
-        "resolved": "4.1.2",
-        "contentHash": "H+NoKFuYYGm4pTjSb2VSN4nGpKAOgLrwxIroIeYLTxOYdmGHEA2jHkDyI8RR0Tq+DgIsLq4nj+yQXUsNrb4JPw==",
+        "requested": "[4.1.3, )",
+        "resolved": "4.1.3",
+        "contentHash": "Okg8C/E3c3kJXGbXmt0g/Hy5xk8TDRvnLnbWDlrpyXM76wCO3XpzGyZVru4rzZvZU0eCTsf/6OciYxCZzP3dhA==",
         "dependencies": {
           "AWSSDK.Core": "[4.1.1.3, 5.0.0)"
         }
@@ -272,9 +272,9 @@
       },
       "AWSSDK.SecurityToken": {
         "type": "Direct",
-        "requested": "[4.1.2, )",
-        "resolved": "4.1.2",
-        "contentHash": "H+NoKFuYYGm4pTjSb2VSN4nGpKAOgLrwxIroIeYLTxOYdmGHEA2jHkDyI8RR0Tq+DgIsLq4nj+yQXUsNrb4JPw==",
+        "requested": "[4.1.3, )",
+        "resolved": "4.1.3",
+        "contentHash": "Okg8C/E3c3kJXGbXmt0g/Hy5xk8TDRvnLnbWDlrpyXM76wCO3XpzGyZVru4rzZvZU0eCTsf/6OciYxCZzP3dhA==",
         "dependencies": {
           "AWSSDK.Core": "[4.1.1.3, 5.0.0)"
         }
