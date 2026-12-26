@@ -281,7 +281,8 @@ Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `ci:`, `
   version in a workflow.
 - **Dependabot** (`.github/dependabot.yml`): daily `nuget` (root → solution, lock files, tool manifest) and
   `github-actions`, with a **cooldown** of 7 days (14 for NuGet majors) before proposing new versions. Security
-  updates are not delayed by cooldown. AWS SDK packages are grouped (`aws-sdk-dependencies`).
+  updates are not delayed by cooldown. AWS SDK packages are grouped (`aws-sdk-dependencies`), and so
+  are the `github/codeql-action/*` steps (`codeql-action`), which must all run the same version or CodeQL fails.
 - Not covered by Dependabot: the SDK channel `10.x` in `setup-dotnet`, and `apt install mono-devel` in `main.yml`.
 
 ## 7. Known gaps / follow-up candidates
